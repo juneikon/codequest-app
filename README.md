@@ -2,6 +2,10 @@
 
 > A futuristic, gamified learning platform inspired by anime & ninja adventures.
 
+## 🌍 Live Demo
+
+[Click here to explore CodeQuest 🥷⚔️](https://codequest-app-chi.vercel.app/)
+
 ## 🌟 Overview
 
 **CodeQuest** is an immersive, interactive coding platform designed to make learning web development fun and challenging. It blends storytelling, battle mechanics, and futuristic UI to keep learners engaged.
