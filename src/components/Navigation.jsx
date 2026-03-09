@@ -3,7 +3,7 @@ import { Home, BookOpen, Swords, User, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import codequestLogo from '../assets/codequest_logo.png'
 
-const Navigation = ({ user, currentPage, setCurrentPage }) => {
+const Navigation = ({ user, currentPage, setCurrentPage, onLogout }) => {
   const location = useLocation()
   
   const navItems = [
@@ -63,6 +63,15 @@ const Navigation = ({ user, currentPage, setCurrentPage }) => {
               </div>
               <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-black"></div>
             </div>
+
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-white/70 hover:text-white hover:bg-white/10"
+              onClick={onLogout}
+            >
+              Logout
+            </Button>
           </div>
 
           {/* Mobile Menu Button */}

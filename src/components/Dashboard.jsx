@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Badge } from '@/components/ui/badge'
+import PlayerIdCard from './PlayerIdCard'
+import { apiClient } from '@/lib/apiClient'
 import { 
   Target, 
   Trophy, 
@@ -48,25 +50,33 @@ const Dashboard = ({ user }) => {
     { id: 3, name: "Bug Slayer", icon: "🐛", date: "2 weeks ago" }
   ])
 
-  const [leaderboard] = useState([
-    { rank: 1, name: "Shadow Clone", xp: 5200, avatar: "🥷" },
-    { rank: 2, name: user.name, xp: user.xp, avatar: "👤" },
-    { rank: 3, name: "Leaf Ninja", xp: 2100, avatar: "🍃" },
-    { rank: 4, name: "Fire Style", xp: 1800, avatar: "🔥" },
-    { rank: 5, name: "Wind Walker", xp: 1500, avatar: "💨" }
-  ])
+  const [leaderboard, setLeaderboard] = useState([])
+  const [leaderboardError, setLeaderboardError] = useState('')
+
+  useEffect(() => {
+    let mounted = true
+    const loadLeaderboard = async () => {
+      try {
+        const res = await apiClient.get('/leaderboard?limit=5')
+        if (!mounted) return
+        setLeaderboard(res.players || [])
+      } catch (err) {
+        if (!mounted) return
+        setLeaderboardError(err.message || 'Failed to load leaderboard')
+      }
+    }
+    loadLeaderboard()
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   const xpPercentage = (user.xp / user.xpToNext) * 100
 
   return (
     <div className="space-y-6">
-      {/* Welcome Header */}
-      <div className="text-center py-8">
-        <h1 className="text-4xl font-bold text-white mb-2">
-          Welcome back, <span className="text-orange-400">{user.name}</span>!
-        </h1>
-        <p className="text-white/80 text-lg">Ready to continue your ninja coding journey?</p>
-      </div>
+      {/* Player ID Card */}
+      <PlayerIdCard user={user} />
 
       {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -215,30 +225,46 @@ const Dashboard = ({ user }) => {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="space-y-2">
-                {leaderboard.map((player) => (
-                  <div 
-                    key={player.rank} 
-                    className={`flex items-center gap-3 p-2 rounded-lg ${
-                      player.name === user.name ? 'bg-orange-500/20 border border-orange-500/30' : 'bg-white/5'
-                    }`}
-                  >
-                    <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                      player.rank === 1 ? 'bg-yellow-500 text-black' :
-                      player.rank === 2 ? 'bg-gray-400 text-black' :
-                      player.rank === 3 ? 'bg-orange-600 text-white' :
-                      'bg-white/20 text-white'
-                    }`}>
-                      {player.rank}
+              {leaderboardError ? (
+                <p className="text-sm text-red-300">{leaderboardError}</p>
+              ) : (
+                <div className="space-y-2">
+                  {leaderboard.map((player, index) => (
+                    <div 
+                      key={player.id} 
+                      className={`flex items-center gap-3 p-2 rounded-lg ${
+                        player.id === user.id ? 'bg-orange-500/20 border border-orange-500/30' : 'bg-white/5'
+                      }`}
+                    >
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
+                        index === 0 ? 'bg-yellow-500 text-black' :
+                        index === 1 ? 'bg-gray-400 text-black' :
+                        index === 2 ? 'bg-orange-600 text-white' :
+                        'bg-white/20 text-white'
+                      }`}>
+                        {index + 1}
+                      </div>
+                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-[10px] font-bold text-slate-100">
+                        {(player.name || 'Player')
+                          .split(' ')
+                          .map(n => n[0])
+                          .join('')
+                          .slice(0, 3)
+                          .toUpperCase()}
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-white font-semibold text-sm">{player.name}</p>
+                        <p className="text-white/60 text-xs">
+                          {player.rank} • {player.points.toLocaleString()} pts
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-lg">{player.avatar}</span>
-                    <div className="flex-1">
-                      <p className="text-white font-semibold text-sm">{player.name}</p>
-                      <p className="text-white/60 text-xs">{player.xp} XP</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                  {leaderboard.length === 0 && (
+                    <p className="text-sm text-white/60">No players ranked yet. Complete missions to claim the top spots.</p>
+                  )}
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

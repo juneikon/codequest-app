@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
+import { apiClient } from '@/lib/apiClient'
 import { 
   BookOpen, 
   Play, 
@@ -16,130 +17,59 @@ import {
 
 const Lessons = ({ user }) => {
   const [selectedCategory, setSelectedCategory] = useState('all')
-  
+  const [missions, setMissions] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [completingId, setCompletingId] = useState(null)
+
   const categories = [
-    { id: 'all', name: 'All Lessons', icon: BookOpen },
-    { id: 'javascript', name: 'JavaScript', icon: Code },
-    { id: 'react', name: 'React', icon: Zap },
-    { id: 'algorithms', name: 'Algorithms', icon: Target }
+    { id: 'all', name: 'All Missions', icon: BookOpen },
+    { id: 'Academy Student', name: 'Academy Student', icon: Code },
+    { id: 'Genin', name: 'Genin', icon: Zap },
+    { id: 'Chunin', name: 'Chunin', icon: Target },
+    { id: 'ANBU Black Ops', name: 'ANBU', icon: Target },
+    { id: 'Sannin', name: 'Sannin', icon: Target },
+    { id: 'Elite', name: 'Elite', icon: Target },
   ]
 
-  const [lessons] = useState([
-    {
-      id: 1,
-      title: "JavaScript Basics: Variables and Functions",
-      description: "Learn the fundamentals of JavaScript programming",
-      category: 'javascript',
-      difficulty: 'Academy Student',
-      duration: '30 min',
-      xpReward: 100,
-      status: 'completed',
-      progress: 100,
-      locked: false
-    },
-    {
-      id: 2,
-      title: "DOM Manipulation Mastery",
-      description: "Master the art of manipulating HTML elements",
-      category: 'javascript',
-      difficulty: 'Genin',
-      duration: '45 min',
-      xpReward: 150,
-      status: 'in-progress',
-      progress: 60,
-      locked: false
-    },
-    {
-      id: 3,
-      title: "React Components and Props",
-      description: "Build your first React components",
-      category: 'react',
-      difficulty: 'Genin',
-      duration: '60 min',
-      xpReward: 200,
-      status: 'available',
-      progress: 0,
-      locked: false
-    },
-    {
-      id: 4,
-      title: "State Management with Hooks",
-      description: "Learn useState and useEffect hooks",
-      category: 'react',
-      difficulty: 'Chunin',
-      duration: '75 min',
-      xpReward: 250,
-      status: 'available',
-      progress: 0,
-      locked: false
-    },
-    {
-      id: 5,
-      title: "Advanced React Patterns",
-      description: "Master advanced React development patterns",
-      category: 'react',
-      difficulty: 'Jonin',
-      duration: '90 min',
-      xpReward: 350,
-      status: 'locked',
-      progress: 0,
-      locked: true
-    },
-    {
-      id: 6,
-      title: "Sorting Algorithms",
-      description: "Implement and understand sorting algorithms",
-      category: 'algorithms',
-      difficulty: 'Chunin',
-      duration: '120 min',
-      xpReward: 300,
-      status: 'available',
-      progress: 0,
-      locked: false
-    },
-    {
-      id: 7,
-      title: "Binary Search Trees",
-      description: "Master tree data structures",
-      category: 'algorithms',
-      difficulty: 'Jonin',
-      duration: '150 min',
-      xpReward: 400,
-      status: 'locked',
-      progress: 0,
-      locked: true
-    },
-    {
-      id: 8,
-      title: "Dynamic Programming",
-      description: "Solve complex problems with DP",
-      category: 'algorithms',
-      difficulty: 'Anbu',
-      duration: '180 min',
-      xpReward: 500,
-      status: 'locked',
-      progress: 0,
-      locked: true
+  useEffect(() => {
+    let mounted = true
+    const loadMissions = async () => {
+      try {
+        setLoading(true)
+        const res = await apiClient.get('/missions')
+        if (!mounted) return
+        setMissions(res.missions || [])
+      } catch (err) {
+        if (!mounted) return
+        setError(err.message || 'Failed to load missions')
+      } finally {
+        if (mounted) setLoading(false)
+      }
     }
-  ])
+    loadMissions()
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   const filteredLessons = selectedCategory === 'all' 
-    ? lessons 
-    : lessons.filter(lesson => lesson.category === selectedCategory)
+    ? missions 
+    : missions.filter(m => m.rankRequired === selectedCategory)
 
   const getDifficultyColor = (difficulty) => {
     switch (difficulty) {
       case 'Academy Student': return 'border-gray-400 text-gray-400'
       case 'Genin': return 'border-green-400 text-green-400'
       case 'Chunin': return 'border-blue-400 text-blue-400'
-      case 'Jonin': return 'border-purple-400 text-purple-400'
-      case 'Anbu': return 'border-red-400 text-red-400'
-      case 'Hokage': return 'border-yellow-400 text-yellow-400'
+      case 'ANBU Black Ops': return 'border-red-400 text-red-400'
+      case 'Sannin': return 'border-yellow-400 text-yellow-400'
+      case 'Elite': return 'border-purple-400 text-purple-400'
       default: return 'border-gray-400 text-gray-400'
     }
   }
 
-  const getStatusIcon = (status, progress) => {
+  const getStatusIcon = (status) => {
     switch (status) {
       case 'completed':
         return <CheckCircle className="text-green-400" size={20} />
@@ -152,14 +82,33 @@ const Lessons = ({ user }) => {
     }
   }
 
+  const handleComplete = async (missionId) => {
+    try {
+      setCompletingId(missionId)
+      setError('')
+      await apiClient.post(`/missions/${missionId}/complete`, {})
+      setMissions(prev =>
+        prev.map(m =>
+          m.id === missionId
+            ? { ...m, status: 'completed', progressPercent: 100 }
+            : m
+        )
+      )
+    } catch (err) {
+      setError(err.message || 'Failed to complete mission')
+    } finally {
+      setCompletingId(null)
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="text-center py-8">
         <h1 className="text-4xl font-bold text-white mb-2">
-          <span className="text-orange-400">Ninja</span> Training Lessons
+          <span className="text-orange-400">Mission</span> Terminal
         </h1>
-        <p className="text-white/80 text-lg">Master your coding skills through structured quests</p>
+        <p className="text-white/80 text-lg">Each mission unlocks new CS powers for your rank.</p>
       </div>
 
       {/* Category Filter */}
@@ -188,37 +137,56 @@ const Lessons = ({ user }) => {
         </CardContent>
       </Card>
 
+      {/* Error / loading */}
+      {error && (
+        <Card className="ninja-card border-red-500/40 mb-4">
+          <CardContent className="p-4">
+            <p className="text-sm text-red-300">{error}</p>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Lessons Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredLessons.map((lesson) => (
+        {loading && filteredLessons.length === 0 && (
+          <div className="col-span-full text-center text-white/70">
+            Loading missions from the CodeQuest world...
+          </div>
+        )}
+        {!loading && filteredLessons.length === 0 && (
+          <div className="col-span-full text-center text-white/70">
+            No missions found for this rank filter yet.
+          </div>
+        )}
+        {filteredLessons.map((mission) => (
           <Card 
-            key={lesson.id} 
+            key={mission.id} 
             className={`ninja-card transition-all duration-300 hover:scale-105 ${
-              lesson.locked ? 'opacity-60' : 'hover:shadow-2xl'
+              mission.status === 'locked' ? 'opacity-60' : 'hover:shadow-2xl'
             }`}
           >
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between">
                 <div className="flex-1">
                   <CardTitle className="text-white text-lg mb-2">
-                    {lesson.title}
+                    {mission.title}
                   </CardTitle>
                   <p className="text-white/70 text-sm">
-                    {lesson.description}
+                    {mission.shortDescription}
                   </p>
                 </div>
                 <div className="ml-2">
-                  {getStatusIcon(lesson.status, lesson.progress)}
+                  {getStatusIcon(mission.status)}
                 </div>
               </div>
             </CardHeader>
             
             <CardContent className="space-y-4">
               {/* Progress Bar (for in-progress lessons) */}
-              {lesson.status === 'in-progress' && (
+              {mission.status === 'in-progress' && (
                 <div className="space-y-2">
-                  <Progress value={lesson.progress} className="h-2" />
-                  <p className="text-white/60 text-xs">{lesson.progress}% complete</p>
+                  <Progress value={mission.progressPercent} className="h-2" />
+                  <p className="text-white/60 text-xs">{mission.progressPercent}% complete</p>
                 </div>
               )}
 
@@ -226,56 +194,64 @@ const Lessons = ({ user }) => {
               <div className="flex items-center justify-between text-sm">
                 <Badge 
                   variant="outline" 
-                  className={getDifficultyColor(lesson.difficulty)}
+                  className={getDifficultyColor(mission.rankRequired)}
                 >
-                  {lesson.difficulty}
+                  {mission.rankRequired}
                 </Badge>
-                <span className="text-white/60">{lesson.duration}</span>
+                <span className="text-white/60">
+                  {mission.estimatedDurationMinutes} min • {mission.missionType}
+                </span>
               </div>
 
               {/* XP Reward */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1 text-orange-400">
                   <Star size={16} />
-                  <span className="font-semibold">+{lesson.xpReward} XP</span>
+                  <span className="font-semibold">+{mission.baseXpReward} Points</span>
                 </div>
                 <div className="text-white/60 text-sm capitalize">
-                  {lesson.category}
+                  {mission.csGroup}
                 </div>
               </div>
 
               {/* Action Button */}
               <Button
                 className={`w-full ${
-                  lesson.locked
+                  mission.status === 'locked'
                     ? 'bg-gray-600 hover:bg-gray-600 cursor-not-allowed'
-                    : lesson.status === 'completed'
+                    : mission.status === 'completed'
                     ? 'bg-green-600 hover:bg-green-700'
-                    : lesson.status === 'in-progress'
+                    : mission.status === 'in-progress'
                     ? 'ninja-button'
                     : 'ninja-button'
                 }`}
-                disabled={lesson.locked}
+                disabled={mission.status === 'locked' || completingId === mission.id}
+                onClick={() => mission.status === 'completed' ? null : handleComplete(mission.id)}
               >
-                {lesson.locked ? (
+                {mission.status === 'locked' ? (
                   <>
                     <Lock size={16} className="mr-2" />
                     Locked
                   </>
-                ) : lesson.status === 'completed' ? (
+                ) : mission.status === 'completed' ? (
                   <>
                     <CheckCircle size={16} className="mr-2" />
-                    Review
+                    Completed
                   </>
-                ) : lesson.status === 'in-progress' ? (
+                ) : mission.status === 'in-progress' ? (
                   <>
                     <Play size={16} className="mr-2" />
                     Continue
                   </>
+                ) : completingId === mission.id ? (
+                  <>
+                    <Play size={16} className="mr-2 animate-spin" />
+                    Completing...
+                  </>
                 ) : (
                   <>
                     <BookOpen size={16} className="mr-2" />
-                    Start Quest
+                    Start Mission
                   </>
                 )}
               </Button>
@@ -295,25 +271,42 @@ const Lessons = ({ user }) => {
         <CardContent>
           <div className="space-y-4">
             <div className="flex justify-between text-white/80">
-              <span>Overall Progress</span>
-              <span>3 of 8 lessons completed</span>
+              <span>Overall Mission Progress</span>
+              <span>
+                {missions.filter(m => m.status === 'completed').length} of {missions.length} missions completed
+              </span>
             </div>
-            <Progress value={37.5} className="h-3" />
+            <Progress
+              value={
+                missions.length
+                  ? (missions.filter(m => m.status === 'completed').length / missions.length) * 100
+                  : 0
+              }
+              className="h-3"
+            />
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
               <div>
-                <div className="text-2xl font-bold text-green-400">3</div>
+                <div className="text-2xl font-bold text-green-400">
+                  {missions.filter(m => m.status === 'completed').length}
+                </div>
                 <div className="text-white/60 text-sm">Completed</div>
               </div>
               <div>
-                <div className="text-2xl font-bold text-orange-400">1</div>
+                <div className="text-2xl font-bold text-orange-400">
+                  {missions.filter(m => m.status === 'in-progress').length}
+                </div>
                 <div className="text-white/60 text-sm">In Progress</div>
               </div>
               <div>
-                <div className="text-2xl font-bold text-blue-400">4</div>
+                <div className="text-2xl font-bold text-blue-400">
+                  {missions.filter(m => m.status === 'available').length}
+                </div>
                 <div className="text-white/60 text-sm">Available</div>
               </div>
               <div>
-                <div className="text-2xl font-bold text-gray-400">3</div>
+                <div className="text-2xl font-bold text-gray-400">
+                  {missions.filter(m => m.status === 'locked').length}
+                </div>
                 <div className="text-white/60 text-sm">Locked</div>
               </div>
             </div>
